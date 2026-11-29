@@ -211,6 +211,15 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
 
 /// Window close: hide to the tray, quit, or ask the page.
 pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
+    // Chromium build on Linux: when the window gets the focus, give it to the page too. The
+    // runtime doesn't, so whether keys reached the page depended on how the window manager
+    // focused the window: sometimes clicks worked but no key did, not even Esc (0.14.0).
+    #[cfg(all(target_os = "linux", feature = "chromium"))]
+    if let WindowEvent::Focused(true) = event {
+        if let Some(w) = window.app_handle().get_webview_window(window.label()) {
+            let _ = AsRef::<tauri::Webview<R>>::as_ref(&w).set_focus();
+        }
+    }
     let WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
